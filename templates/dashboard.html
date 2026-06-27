@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Webhook Deal — Intake Dashboard</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600;700&display=swap');
+
+  :root {
+    --bg:       #080B10;
+    --surface:  #0D1117;
+    --border:   #1C2333;
+    --border2:  #263047;
+    --text:     #CDD9F0;
+    --muted:    #5B6B8A;
+    --accent:   #4F8EF7;
+    --accent2:  #7FB3FF;
+    --green:    #23D18B;
+    --amber:    #F0B429;
+    --red:      #F05252;
+    --mono:     'IBM Plex Mono', monospace;
+    --sans:     'IBM Plex Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  header {
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .header-left { display: flex; align-items: center; gap: 14px; }
+
+  .logo-mark {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono);
+    font-size: 13px; font-weight: 600; color: #fff;
+    flex-shrink: 0;
+  }
+
+  .header-title { font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
+  .header-sub   { font-size: 11px; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+
+  .header-right { display: flex; align-items: center; gap: 12px; }
+
+  .live-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.4; }
+  }
+
+  .live-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--green);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* ── Stats bar ── */
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .stat {
+    padding: 16px 24px;
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .stat:last-child { border-right: none; }
+
+  .stat-val {
+    font-family: var(--mono);
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .stat-val.blue   { color: var(--accent2); }
+  .stat-val.green  { color: var(--green); }
+  .stat-val.amber  { color: var(--amber); }
+
+  .stat-lbl {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+
+  /* ── Main layout ── */
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    overflow: hidden;
+    height: calc(100vh - 113px);
+  }
+
+  /* ── Table panel ── */
+  .table-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-right: 1px solid var(--border);
+  }
+
+  .panel-head {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .panel-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .refresh-btn {
+    padding: 4px 12px;
+    background: transparent;
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .refresh-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .table-wrap {
+    flex: 1;
+    overflow: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  thead {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--surface);
+  }
+
+  th {
+    padding: 10px 16px;
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  tr { cursor: pointer; transition: background 0.15s; }
+  tr:hover td { background: rgba(79,142,247,0.05); }
+  tr.selected td { background: rgba(79,142,247,0.08); }
+
+  .company-cell { font-weight: 600; font-size: 13px; color: var(--text); }
+  .ts-cell      { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .badge-stage  { background: rgba(79,142,247,0.12); color: var(--accent2); border: 1px solid rgba(79,142,247,0.25); }
+  .badge-yc     { background: rgba(240,180,41,0.12); color: var(--amber);   border: 1px solid rgba(240,180,41,0.25); }
+  .badge-new    { background: rgba(35,209,139,0.12); color: var(--green);   border: 1px solid rgba(35,209,139,0.25); }
+
+  .empty-table {
+    padding: 60px 32px;
+    text-align: center;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 2.2;
+  }
+  .empty-table .icon { font-size: 28px; display: block; margin-bottom: 12px; opacity: 0.25; }
+
+  /* ── Right panel: activity log + deal detail ── */
+  .right-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Detail card */
+  .detail-card {
+    border-bottom: 1px solid var(--border);
+    padding: 16px 20px;
+    overflow-y: auto;
+    max-height: 55%;
+  }
+
+  .detail-empty {
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    text-align: center;
+    padding: 24px 0;
+    opacity: 0.6;
+  }
+
+  .detail-company {
+    font-size: 16px; font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .detail-meta {
+    font-size: 11px; color: var(--muted);
+    margin-bottom: 14px;
+  }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .detail-field { }
+  .detail-field .lbl {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+  .detail-field .val {
+    font-size: 12px;
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .detail-desc {
+    font-size: 11px;
+    color: var(--text);
+    line-height: 1.7;
+    opacity: 0.85;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+    margin-top: 4px;
+  }
+
+  /* Activity log */
+  .log-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  #activity-log {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 0;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .log-entry {
+    padding: 5px 20px;
+    display: flex; gap: 10px;
+    border-bottom: 1px solid rgba(28,35,51,0.6);
+  }
+  .log-entry:last-child { border-bottom: none; }
+  .log-ts  { color: var(--muted); flex-shrink: 0; font-size: 10px; }
+  .log-msg { color: var(--text); }
+  .log-msg.success { color: var(--green); }
+  .log-msg.error   { color: var(--red); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div class="logo-mark">WD</div>
+    <div>
+      <div class="header-title">Webhook Deal</div>
+      <div class="header-sub">Intake pipeline · Make · Zapier · n8n</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="live-dot"></div>
+    <div class="live-label">Live</div>
+  </div>
+</header>
+
+<!-- Stats bar -->
+<div class="stats-bar">
+  <div class="stat">
+    <div class="stat-val blue" id="stat-total">—</div>
+    <div class="stat-lbl">Total Deals</div>
+  </div>
+  <div class="stat">
+    <div class="stat-val green" id="stat-today">—</div>
+    <div class="stat-lbl">Today</div>
+  </div>
+  <div class="stat">
+    <div class="stat-val" id="stat-sectors">—</div>
+    <div class="stat-lbl">Sectors</div>
+  </div>
+  <div class="stat">
+    <div class="stat-val amber" id="stat-yc">—</div>
+    <div class="stat-lbl">YC Backed</div>
+  </div>
+  <div class="stat">
+    <div class="stat-val" id="stat-latest">—</div>
+    <div class="stat-lbl">Latest Stage</div>
+  </div>
+</div>
+
+<main>
+  <!-- Table panel -->
+  <div class="table-panel">
+    <div class="panel-head">
+      <span class="panel-label">Inbound Deals</span>
+      <button class="refresh-btn" onclick="loadDeals()">↺ Refresh</button>
+    </div>
+    <div class="table-wrap">
+      <div class="empty-table" id="empty-state">
+        <span class="icon">◎</span>
+        No deals yet.<br>
+        Send a POST to <strong>/ingest</strong> or run<br>
+        your Make / Zapier / n8n workflow.
+      </div>
+      <table id="deals-table" style="display:none">
+        <thead>
+          <tr>
+            <th>Received</th>
+            <th>Company</th>
+            <th>Stage</th>
+            <th>Sector</th>
+            <th>MRR</th>
+            <th>Team</th>
+            <th>YC</th>
+          </tr>
+        </thead>
+        <tbody id="deals-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Right panel -->
+  <div class="right-panel">
+    <div class="panel-head" style="border-bottom:1px solid var(--border)">
+      <span class="panel-label">Deal Detail</span>
+    </div>
+    <div class="detail-card" id="detail-card">
+      <div class="detail-empty">← Select a deal to view details</div>
+    </div>
+
+    <div class="log-panel">
+      <div class="panel-head">
+        <span class="panel-label">Activity Log</span>
+      </div>
+      <div id="activity-log"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+  let allDeals = [];
+  let selectedIdx = null;
+
+  // ── Load deals from /deals ────────────────────────────────
+  async function loadDeals() {
+    addLog('Fetching deals from sheet...');
+    try {
+      const res = await fetch('/deals', {
+        headers: { 'X-Webhook-Secret': window._secret || '' }
+      });
+      const data = await res.json();
+
+      if (!data.ok) {
+        addLog('Error: ' + (data.error || 'Unknown'), 'error');
+        return;
+      }
+
+      allDeals = data.deals || [];
+      renderTable(allDeals);
+      updateStats(allDeals);
+      addLog(`Loaded ${allDeals.length} deal(s).`, 'success');
+    } catch (err) {
+      addLog('Failed to load deals: ' + err, 'error');
+    }
+  }
+
+  // ── Render table ──────────────────────────────────────────
+  function renderTable(deals) {
+    const empty = document.getElementById('empty-state');
+    const table = document.getElementById('deals-table');
+    const tbody = document.getElementById('deals-body');
+
+    if (!deals || deals.length === 0) {
+      empty.style.display = 'block';
+      table.style.display = 'none';
+      return;
+    }
+
+    empty.style.display = 'none';
+    table.style.display = 'table';
+    tbody.innerHTML = '';
+
+    // Show newest first
+    const sorted = [...deals].reverse();
+
+    sorted.forEach((d, i) => {
+      const isNew = i === 0;
+      const tr = document.createElement('tr');
+      tr.dataset.idx = deals.length - 1 - i; // original index
+
+      tr.innerHTML = `
+        <td class="ts-cell">${fmtTs(d['Timestamp'] || '')}</td>
+        <td class="company-cell">
+          ${d['Company Name'] || '—'}
+          ${isNew ? '<span class="badge badge-new" style="margin-left:6px">NEW</span>' : ''}
+        </td>
+        <td>${d['Stage'] ? `<span class="badge badge-stage">${d['Stage']}</span>` : '—'}</td>
+        <td style="color:var(--muted);font-size:11px">${d['Sector'] || '—'}</td>
+        <td style="font-family:var(--mono);font-size:11px">${d['Monthly Revenue'] || '—'}</td>
+        <td style="font-family:var(--mono);font-size:11px;text-align:center">${d['Team Size'] || '—'}</td>
+        <td>${d['YC Batch'] ? `<span class="badge badge-yc">${d['YC Batch']}</span>` : ''}</td>
+      `;
+
+      tr.addEventListener('click', () => selectDeal(tr, deals.length - 1 - i));
+      tbody.appendChild(tr);
+    });
+  }
+
+  // ── Select a deal → show detail ───────────────────────────
+  function selectDeal(tr, idx) {
+    document.querySelectorAll('tr.selected').forEach(r => r.classList.remove('selected'));
+    tr.classList.add('selected');
+    selectedIdx = idx;
+    renderDetail(allDeals[idx]);
+  }
+
+  function renderDetail(d) {
+    if (!d) return;
+    const card = document.getElementById('detail-card');
+
+    card.innerHTML = `
+      <div class="detail-company">${d['Company Name'] || '—'}</div>
+      <div class="detail-meta">
+        ${d['Sector'] || ''} &nbsp;·&nbsp; ${d['Stage'] || ''} &nbsp;·&nbsp; ${d['Timestamp'] || ''}
+      </div>
+      <div class="detail-grid">
+        <div class="detail-field">
+          <div class="lbl">Monthly Revenue</div>
+          <div class="val">${d['Monthly Revenue'] || '—'}</div>
+        </div>
+        <div class="detail-field">
+          <div class="lbl">Monthly Burn</div>
+          <div class="val">${d['Monthly Burn'] || '—'}</div>
+        </div>
+        <div class="detail-field">
+          <div class="lbl">Cash on Hand</div>
+          <div class="val">${d['Cash on Hand'] || '—'}</div>
+        </div>
+        <div class="detail-field">
+          <div class="lbl">TAM</div>
+          <div class="val">${d['TAM (billions)'] ? '$' + d['TAM (billions)'] + 'B' : '—'}</div>
+        </div>
+        <div class="detail-field">
+          <div class="lbl">Prior Funding</div>
+          <div class="val">${d['Prior Funding'] || '—'}</div>
+        </div>
+        <div class="detail-field">
+          <div class="lbl">Team Size</div>
+          <div class="val">${d['Team Size'] || '—'}</div>
+        </div>
+        <div class="detail-field">
+          <div class="lbl">Founded</div>
+          <div class="val">${d['Founded Year'] || '—'}</div>
+        </div>
+        <div class="detail-field">
+          <div class="lbl">YC Batch</div>
+          <div class="val">${d['YC Batch'] || '—'}</div>
+        </div>
+        <div class="detail-field">
+          <div class="lbl">Founder</div>
+          <div class="val">${d['Founder Name'] || '—'}</div>
+        </div>
+        <div class="detail-field">
+          <div class="lbl">Email</div>
+          <div class="val" style="font-size:11px">${d['Founder Email'] || '—'}</div>
+        </div>
+        <div class="detail-field" style="grid-column:span 2">
+          <div class="lbl">Notable Investors</div>
+          <div class="val">${d['Notable Investors'] || '—'}</div>
+        </div>
+        <div class="detail-field" style="grid-column:span 2">
+          <div class="lbl">Website</div>
+          <div class="val">${d['Website'] ? `<a href="https://${d['Website']}" target="_blank" style="color:var(--accent2)">${d['Website']}</a>` : '—'}</div>
+        </div>
+      </div>
+      ${d['Description'] ? `<div class="detail-desc">${d['Description']}</div>` : ''}
+    `;
+  }
+
+  // ── Stats ─────────────────────────────────────────────────
+  function updateStats(deals) {
+    document.getElementById('stat-total').textContent = deals.length || 0;
+
+    const today = new Date().toISOString().slice(0, 10);
+    const todayCount = deals.filter(d => (d['Timestamp'] || '').startsWith(today)).length;
+    document.getElementById('stat-today').textContent = todayCount;
+
+    const sectors = new Set(deals.map(d => d['Sector']).filter(Boolean));
+    document.getElementById('stat-sectors').textContent = sectors.size || 0;
+
+    const ycCount = deals.filter(d => d['YC Batch']).length;
+    document.getElementById('stat-yc').textContent = ycCount;
+
+    const latest = deals.length ? (deals[deals.length - 1]['Stage'] || '—') : '—';
+    document.getElementById('stat-latest').textContent = latest;
+  }
+
+  // ── Activity log ──────────────────────────────────────────
+  function addLog(msg, type = '') {
+    const log = document.getElementById('activity-log');
+    const now = new Date().toTimeString().slice(0, 8);
+    const div = document.createElement('div');
+    div.className = 'log-entry';
+    div.innerHTML = `<span class="log-ts">${now}</span><span class="log-msg ${type}">${msg}</span>`;
+    log.prepend(div);
+  }
+
+  // ── Helpers ───────────────────────────────────────────────
+  function fmtTs(ts) {
+    if (!ts) return '—';
+    // Show time only if today, otherwise show date
+    const today = new Date().toISOString().slice(0, 10);
+    if (ts.startsWith(today)) return ts.slice(11, 16);
+    return ts.slice(0, 10);
+  }
+
+  // ── Auto-refresh every 30s ────────────────────────────────
+  loadDeals();
+  setInterval(loadDeals, 30000);
+</script>
+</body>
+</html>
